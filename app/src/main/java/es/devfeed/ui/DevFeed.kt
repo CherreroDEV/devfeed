@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -28,6 +29,10 @@ import es.devfeed.domain.Article
 
 @Composable
 fun DevFeed(model: FeedViewModel = viewModel()) {
+    val bookmarks: BookmarkViewModel = viewModel()
+    val saved by bookmarks.saved.collectAsStateWithLifecycle()
+    var readingList by rememberSaveable { mutableStateOf(false) }
+    val savedList = rememberLazyListState()
     val selected by model.selected.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     MaterialTheme(colorScheme = lightColorScheme(
@@ -40,11 +45,25 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
                 val article = selected
                 if (article != null) {
                     BackHandler { model.selected.value = null }
-                    Detail(article) { model.selected.value = null }
+                    Detail(article, saved.any { it.id == article.id }, { bookmarks.toggle(article) }) {
+                        model.selected.value = null
+                    }
                 } else {
-                    Text("DevFeed", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold)
-                    Feed(model, list)
+                    Row(Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("DevFeed", style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { readingList = !readingList }) {
+                            Text(if (readingList) "Volver al feed" else "Leer después")
+                        }
+                    }
+                    if (readingList) {
+                        BackHandler { readingList = false }
+                        ArticleList(saved, savedList, model) {
+                            if (saved.isEmpty()) Text("Aún no has guardado artículos")
+                        }
+                    } else Feed(model, list)
                 }
             }
         }
@@ -73,25 +92,11 @@ private fun Feed(model: FeedViewModel, list: LazyListState) {
             onRefresh = model::refresh,
             modifier = Modifier.fillMaxSize()
         ) {
-            LazyColumn(
-                state = list,
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(current.articles, key = { it.id }) { article ->
-                    Card(onClick = { model.selected.value = article },
-                        colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                        Summary(article)
-                    }
-                }
-                item {
-                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        when {
-                            current.failed -> Retry(model::retry)
-                            current.appending -> CircularProgressIndicator()
-                            current.articles.isEmpty() -> Text("No hay artículos para esta etiqueta")
-                        }
-                    }
+            ArticleList(current.articles, list, model) {
+                when {
+                    current.failed -> Retry(model::retry)
+                    current.appending -> CircularProgressIndicator()
+                    current.articles.isEmpty() -> Text("No hay artículos para esta etiqueta")
                 }
             }
             LaunchedEffect(current, list) {
@@ -101,6 +106,33 @@ private fun Feed(model: FeedViewModel, list: LazyListState) {
                         layout.visibleItemsInfo.lastOrNull()?.index == layout.totalItemsCount - 1
                     }.collect { end -> if (end) model.nextPage() }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArticleList(
+    articles: List<Article>,
+    list: LazyListState,
+    model: FeedViewModel,
+    footer: @Composable () -> Unit
+) {
+    LazyColumn(
+        state = list,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(articles, key = { it.id }) { article ->
+            Card(onClick = { model.selected.value = article },
+                colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Summary(article)
+            }
+        }
+        item {
+            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                footer()
             }
         }
     }
@@ -129,11 +161,14 @@ private fun Summary(article: Article) {
 }
 
 @Composable
-private fun Detail(article: Article, back: () -> Unit) {
+private fun Detail(article: Article, saved: Boolean, toggle: () -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         TextButton(onClick = back) { Text("← Volver") }
         Summary(article)
+        OutlinedButton(onClick = toggle) {
+            Text(if (saved) "Quitar de Leer después" else "Guardar en Leer después")
+        }
         Text(article.description, Modifier.padding(vertical = 16.dp))
         Button(onClick = {
             try {
