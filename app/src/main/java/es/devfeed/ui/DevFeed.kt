@@ -1,0 +1,167 @@
+package es.devfeed.ui
+
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
+import es.devfeed.domain.Article
+
+@Composable
+fun DevFeed(model: FeedViewModel = viewModel()) {
+    val selected by model.selected.collectAsStateWithLifecycle()
+    val list = rememberLazyListState()
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = Color(0xFF264EE4),
+        background = Color(0xFFF5F6FA),
+        surface = Color.White
+    )) {
+        Scaffold { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                val article = selected
+                if (article != null) {
+                    BackHandler { model.selected.value = null }
+                    Detail(article) { model.selected.value = null }
+                } else {
+                    Text("DevFeed", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold)
+                    Feed(model, list)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Feed(model: FeedViewModel, list: LazyListState) {
+    val tag by model.tag.collectAsStateWithLifecycle()
+    val state by model.state.collectAsStateWithLifecycle()
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(listOf(null, "kotlin", "javascript", "android", "ai")) { value ->
+            FilterChip(tag == value, { model.selectTag(value) }, { Text(value ?: "Todo") })
+        }
+    }
+    when (val current = state) {
+        UiState.Loading -> Shimmer()
+        UiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Retry(model::retry)
+        }
+        is UiState.Success -> PullToRefreshBox(
+            isRefreshing = current.refreshing,
+            onRefresh = model::refresh,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            LazyColumn(
+                state = list,
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(current.articles, key = { it.id }) { article ->
+                    Card(onClick = { model.selected.value = article },
+                        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Summary(article)
+                    }
+                }
+                item {
+                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            current.failed -> Retry(model::retry)
+                            current.appending -> CircularProgressIndicator()
+                            current.articles.isEmpty() -> Text("No hay artículos para esta etiqueta")
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(current, list) {
+                if (current.hasMore && !current.failed && !current.refreshing && !current.appending) {
+                    snapshotFlow {
+                        val layout = list.layoutInfo
+                        layout.visibleItemsInfo.lastOrNull()?.index == layout.totalItemsCount - 1
+                    }.collect { end -> if (end) model.nextPage() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Retry(action: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("No se pudieron cargar los artículos")
+        Button(onClick = action) { Text("Reintentar") }
+    }
+}
+
+@Composable
+private fun Summary(article: Article) {
+    article.cover?.let {
+        AsyncImage(it, null, Modifier.fillMaxWidth().aspectRatio(2.4f),
+            contentScale = ContentScale.Crop)
+    }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(article.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("${article.author} · ${article.minutes} min", style = MaterialTheme.typography.bodyMedium)
+        Text(article.tags.joinToString("  ") { "#$it" }, color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun Detail(article: Article, back: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+        TextButton(onClick = back) { Text("← Volver") }
+        Summary(article)
+        Text(article.description, Modifier.padding(vertical = 16.dp))
+        Button(onClick = {
+            try {
+                CustomTabsIntent.Builder().setShowTitle(true).build()
+                    .launchUrl(context, Uri.parse(article.url))
+            } catch (error: ActivityNotFoundException) {
+                Toast.makeText(context, "No hay navegador disponible", Toast.LENGTH_SHORT).show()
+            }
+        }) { Text("Leer artículo en DEV") }
+    }
+}
+
+@Composable
+private fun Shimmer() {
+    val transition = rememberInfiniteTransition(label = "Carga")
+    val offset by transition.animateFloat(
+        -600f, 1600f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "Brillo"
+    )
+    val brush = Brush.horizontalGradient(
+        listOf(Color(0xFFE0E4ED), Color.White, Color(0xFFE0E4ED)), offset, offset + 600f
+    )
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items(4) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.fillMaxWidth().height(150.dp).background(brush, RoundedCornerShape(16.dp)))
+                Box(Modifier.fillMaxWidth().height(24.dp).background(brush))
+                Box(Modifier.fillMaxWidth(.6f).height(16.dp).background(brush))
+            }
+        }
+    }
+}

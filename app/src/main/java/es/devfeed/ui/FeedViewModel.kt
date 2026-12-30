@@ -19,7 +19,8 @@ sealed interface UiState {
         val hasMore: Boolean,
         val refreshing: Boolean = false,
         val appending: Boolean = false,
-        val failed: Boolean = false
+        val failed: Boolean = false,
+        val failedAppend: Boolean = false
     ) : UiState
 }
 
@@ -30,6 +31,7 @@ class FeedViewModel(
     val state = _state.asStateFlow()
     private val _tag = MutableStateFlow<String?>(null)
     val tag = _tag.asStateFlow()
+    val selected = MutableStateFlow<Article?>(null)
     private var page = 0
     private var request: Job? = null
 
@@ -51,9 +53,7 @@ class FeedViewModel(
     }
 
     fun retry() {
-        if ((state.value as? UiState.Success)?.appending == true) {
-            load(append = true)
-        } else refresh()
+        load(append = (state.value as? UiState.Success)?.failedAppend == true)
     }
 
     private fun load(append: Boolean) {
@@ -74,7 +74,9 @@ class FeedViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.value = pending?.copy(refreshing = false, failed = true) ?: UiState.Error
+                _state.value = pending?.copy(
+                    refreshing = false, appending = false, failed = true, failedAppend = append
+                ) ?: UiState.Error
             }
         }
     }
