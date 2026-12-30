@@ -1,0 +1,81 @@
+package es.devfeed.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import es.devfeed.data.DevRepository
+import es.devfeed.domain.Article
+import es.devfeed.domain.ArticleRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface UiState {
+    data object Loading : UiState
+    data object Error : UiState
+    data class Success(
+        val articles: List<Article>,
+        val hasMore: Boolean,
+        val refreshing: Boolean = false,
+        val appending: Boolean = false,
+        val failed: Boolean = false
+    ) : UiState
+}
+
+class FeedViewModel(
+    private val repository: ArticleRepository = DevRepository()
+) : ViewModel() {
+    private val _state = MutableStateFlow<UiState>(UiState.Loading)
+    val state = _state.asStateFlow()
+    private val _tag = MutableStateFlow<String?>(null)
+    val tag = _tag.asStateFlow()
+    private var page = 0
+    private var request: Job? = null
+
+    init { refresh() }
+
+    fun selectTag(value: String?) {
+        if (value == tag.value) return
+        _tag.value = value
+        _state.value = UiState.Loading
+        page = 0
+        refresh()
+    }
+
+    fun refresh() = load(append = false)
+
+    fun nextPage() {
+        val current = state.value as? UiState.Success ?: return
+        if (current.hasMore && !current.refreshing && !current.appending) load(append = true)
+    }
+
+    fun retry() {
+        if ((state.value as? UiState.Success)?.appending == true) {
+            load(append = true)
+        } else refresh()
+    }
+
+    private fun load(append: Boolean) {
+        request?.cancel()
+        val previous = state.value as? UiState.Success
+        val target = if (append) page + 1 else 1
+        val pending = previous?.copy(refreshing = !append, appending = append, failed = false)
+        _state.value = pending ?: UiState.Loading
+        request = viewModelScope.launch {
+            try {
+                val batch = repository.articles(tag.value, target)
+                val existing = if (append) previous?.articles.orEmpty() else emptyList()
+                page = target
+                _state.value = UiState.Success(
+                    (existing + batch).distinctBy { it.id },
+                    hasMore = batch.isNotEmpty()
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.value = pending?.copy(refreshing = false, failed = true) ?: UiState.Error
+            }
+        }
+    }
+}
