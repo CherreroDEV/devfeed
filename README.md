@@ -2,6 +2,10 @@
 
 DevFeed es una aplicación Android escrita en Kotlin para descubrir artículos de tecnología y programación. Elegí la API pública de DEV porque permite consultar artículos sin una clave y devuelve la portada cuando el autor ha incluido una. También ofrece etiquetas y una estimación del tiempo de lectura.
 
+## Capturas
+
+_Pendientes de añadir._
+
 ## Cómo usarla
 
 El feed muestra los artículos en una lista de Jetpack Compose. Puedes filtrar por Kotlin, JavaScript, Android o IA con los chips de la parte superior. Desliza hacia abajo desde el inicio para actualizar. Al llegar al final, la app solicita la siguiente página.
