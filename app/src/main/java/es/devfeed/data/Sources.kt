@@ -111,7 +111,21 @@ private interface HackerNewsApi {
         @Query("queryType") type: String = "prefixNone",
         @Query("hitsPerPage") size: Int = 10
     ): HackerNewsDto
+
+    @GET("search")
+    suspend fun comments(
+        @Query("tags") tags: String,
+        @Query("numericFilters") filters: String,
+        @Query("hitsPerPage") size: Int = 20
+    ): HackerNewsCommentsDto
 }
+
+private data class HackerNewsCommentsDto(val hits: List<HackerNewsCommentDto>?)
+
+private data class HackerNewsCommentDto(
+    val author: String?,
+    @SerializedName("comment_text") val text: String?
+)
 
 private data class HackerNewsDto(val hits: List<HackerNewsHitDto>?)
 
@@ -157,6 +171,17 @@ class HackerNewsSource : ArticleSource {
         // Algolia numera las páginas desde 0.
         val result = if (query == null) api.frontPage(page - 1) else api.search(query, page - 1)
         return result.hits.orEmpty().mapNotNull { it.toDomain(listOf(query ?: "tech")) }
+    }
+
+    /** Hacker News no resume los enlaces, así que se completa con comentarios directos, citando al autor. */
+    suspend fun excerpt(article: Article): String {
+        val comments = api.comments("comment,story_${article.id}", "parent_id=${article.id}").hits.orEmpty()
+            .mapNotNull { comment ->
+                val text = cleanMarkup(comment.text.orEmpty()).replace("\n\n", " ")
+                if (text.length < 80 || comment.author == null) null
+                else "Comentario de ${comment.author}: «${excerpt(text, limit = 400)}»"
+            }
+        return excerpt((listOf(article.description) + comments).joinToString("\n\n"))
     }
 }
 

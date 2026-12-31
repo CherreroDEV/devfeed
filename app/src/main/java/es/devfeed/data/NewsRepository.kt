@@ -13,7 +13,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class NewsRepository(
     private val dev: DevSource = DevSource(),
-    private val sources: List<ArticleSource> = listOf(dev, HackerNewsSource(), SpaceflightSource()),
+    private val hackerNews: HackerNewsSource = HackerNewsSource(),
+    private val sources: List<ArticleSource> = listOf(dev, hackerNews, SpaceflightSource()),
     private val timeoutMillis: Long = 6_000
 ) : ArticleRepository {
 
@@ -27,10 +28,12 @@ class NewsRepository(
         articles
     }
 
-    /** DEV solo incluye una frase en el listado; las demás fuentes ya traen todo su texto. */
-    override suspend fun excerpt(article: Article): String =
-        if (article.source == Source.DEV) dev.excerpt(article.id).ifBlank { article.description }
-        else article.description
+    /** Spaceflight News ya trae su resumen completo en el listado; las otras fuentes piden más texto. */
+    override suspend fun excerpt(article: Article): String = when (article.source) {
+        Source.DEV -> dev.excerpt(article.id).ifBlank { article.description }
+        Source.HACKER_NEWS -> hackerNews.excerpt(article)
+        Source.SPACEFLIGHT -> article.description
+    }
 
     /** Devuelve null si la fuente falla o supera el tiempo límite, sin afectar a las demás. */
     private suspend fun load(source: ArticleSource, category: Category, page: Int): List<Article>? =
