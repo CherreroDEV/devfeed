@@ -32,6 +32,6 @@ class BookmarkViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun showError() {
-        Toast.makeText(getApplication(), "Error al acceder a Leer después", Toast.LENGTH_SHORT).show()
+        Toast.makeText(getApplication(), "Error al acceder a Favoritos", Toast.LENGTH_SHORT).show()
     }
 }

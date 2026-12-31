@@ -23,7 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -34,7 +36,7 @@ import es.devfeed.domain.Category
 fun DevFeed(model: FeedViewModel = viewModel()) {
     val bookmarks: BookmarkViewModel = viewModel()
     val saved by bookmarks.saved.collectAsStateWithLifecycle()
-    var readingList by rememberSaveable { mutableStateOf(false) }
+    var showFavorites by rememberSaveable { mutableStateOf(false) }
     val savedList = rememberLazyListState()
     val selected by model.selected.collectAsStateWithLifecycle()
     val category by model.category.collectAsStateWithLifecycle()
@@ -57,16 +59,21 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
                     Row(Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("DevFeed", style = MaterialTheme.typography.headlineLarge,
+                        Text(if (showFavorites) "Favoritos" else "DevFeed", style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { readingList = !readingList }) {
-                            Text(if (readingList) "Volver al feed" else "Leer después")
+                        TextButton(onClick = { showFavorites = !showFavorites }) {
+                            Text(if (showFavorites) "Volver al feed" else "Favoritos",
+                                fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (readingList) {
-                        BackHandler { readingList = false }
-                        ArticleList(saved, savedList, model) {
-                            if (saved.isEmpty()) Text("Aún no has guardado artículos")
+                    if (showFavorites) {
+                        BackHandler { showFavorites = false }
+                        ArticleList(saved, savedList, model, large = true) {
+                            if (saved.isEmpty()) Text(
+                                "Aún no tienes artículos en Favoritos",
+                                fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     } else Feed(model, list)
                 }
@@ -121,6 +128,7 @@ private fun ArticleList(
     articles: List<Article>,
     list: LazyListState,
     model: FeedViewModel,
+    large: Boolean = false,
     footer: @Composable () -> Unit
 ) {
     LazyColumn(
@@ -132,7 +140,7 @@ private fun ArticleList(
         items(articles, key = { it.key }) { article ->
             Card(onClick = { model.selected.value = article },
                 colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Summary(article)
+                Summary(article, large)
             }
         }
         item {
@@ -175,13 +183,16 @@ private fun Cover(article: Article) {
 }
 
 @Composable
-private fun Summary(article: Article) {
+private fun Summary(article: Article, large: Boolean = false) {
+    val typography = MaterialTheme.typography
     Cover(article)
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(article.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(article.byline(), style = MaterialTheme.typography.bodyMedium)
+        Text(article.title, style = if (large) typography.headlineSmall else typography.titleLarge,
+            fontWeight = if (large) FontWeight.ExtraBold else FontWeight.Bold)
+        Text(article.byline(), style = if (large) typography.bodyLarge else typography.bodyMedium,
+            fontWeight = if (large) FontWeight.Medium else null)
         Text(article.tags.joinToString("  ") { "#$it" }, color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge)
+            style = if (large) typography.titleMedium else typography.labelLarge)
     }
 }
 
@@ -192,7 +203,8 @@ private fun Detail(article: Article, saved: Boolean, toggle: () -> Unit, back: (
         TextButton(onClick = back) { Text("← Volver") }
         Summary(article)
         OutlinedButton(onClick = toggle) {
-            Text(if (saved) "Quitar de Leer después" else "Guardar en Leer después")
+            Text(if (saved) "Quitar de Favoritos" else "Guardar en Favoritos",
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(article.description, Modifier.padding(vertical = 16.dp))
         Button(onClick = {
