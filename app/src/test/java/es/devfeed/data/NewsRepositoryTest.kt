@@ -22,7 +22,7 @@ class NewsRepositoryTest {
     private val empty = ArticleSource { _, _ -> emptyList() }
 
     private fun load(vararg sources: ArticleSource) = runBlocking {
-        NewsRepository(sources.toList(), timeoutMillis = 100).articles(Category.ALL, 1)
+        NewsRepository(sources = sources.toList(), timeoutMillis = 100).articles(Category.ALL, 1)
     }
 
     @Test

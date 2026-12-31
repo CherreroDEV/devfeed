@@ -36,4 +36,5 @@ data class Article(
 
 interface ArticleRepository {
     suspend fun articles(category: Category, page: Int): List<Article>
+    suspend fun excerpt(article: Article): String
 }

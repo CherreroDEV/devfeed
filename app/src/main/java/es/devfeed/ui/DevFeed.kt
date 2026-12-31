@@ -10,6 +10,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,10 +54,10 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
             Column(Modifier.padding(padding).fillMaxSize()) {
                 val article = selected
                 if (article != null) {
-                    BackHandler { model.selected.value = null }
-                    Detail(article, saved.any { it.key == article.key }, { bookmarks.toggle(article) }) {
-                        model.selected.value = null
-                    }
+                    val excerpt by model.excerpt.collectAsStateWithLifecycle()
+                    BackHandler(onBack = model::close)
+                    Detail(article, excerpt, saved.any { it.key == article.key },
+                        { bookmarks.toggle(article) }, model::close)
                 } else {
                     Row(Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -138,7 +141,7 @@ private fun ArticleList(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         items(articles, key = { it.key }) { article ->
-            Card(onClick = { model.selected.value = article },
+            Card(onClick = { model.open(article) },
                 colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Summary(article, large)
             }
@@ -196,17 +199,30 @@ private fun Summary(article: Article, large: Boolean = false) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Detail(article: Article, saved: Boolean, toggle: () -> Unit, back: () -> Unit) {
+private fun Detail(article: Article, excerpt: String, saved: Boolean, toggle: () -> Unit, back: () -> Unit) {
     val context = LocalContext.current
+    TopAppBar(
+        title = { Text(article.source.label, fontWeight = FontWeight.SemiBold) },
+        navigationIcon = {
+            IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", Modifier.size(30.dp),
+                    tint = MaterialTheme.colorScheme.onBackground)
+            }
+        },
+        // El Scaffold ya aplica el espacio de la barra de estado.
+        windowInsets = WindowInsets(0),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+    )
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        TextButton(onClick = back) { Text("← Volver") }
         Summary(article)
         OutlinedButton(onClick = toggle) {
             Text(if (saved) "Quitar de Favoritos" else "Guardar en Favoritos",
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(article.description, Modifier.padding(vertical = 16.dp))
+        Text(excerpt, Modifier.padding(vertical = 16.dp), fontSize = 18.sp, lineHeight = 28.sp,
+            minLines = 6, maxLines = 16, overflow = TextOverflow.Ellipsis)
         Button(onClick = {
             try {
                 CustomTabsIntent.Builder().setShowTitle(true).build()

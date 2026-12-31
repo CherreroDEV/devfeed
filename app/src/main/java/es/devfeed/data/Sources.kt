@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 fun interface ArticleSource {
@@ -37,7 +38,12 @@ private interface DevApi {
         @Query("page") page: Int,
         @Query("per_page") size: Int = 20
     ): List<DevArticleDto>
+
+    @GET("articles/{id}")
+    suspend fun article(@Path("id") id: Long): DevDetailDto
 }
+
+private data class DevDetailDto(@SerializedName("body_markdown") val body: String?)
 
 private data class DevUserDto(val name: String?, val username: String?)
 
@@ -79,6 +85,8 @@ class DevSource : ArticleSource {
         }
         return api.articles(tag, page).mapNotNull { it.toDomain() }
     }
+
+    suspend fun excerpt(id: Long): String = excerpt(cleanMarkdown(api.article(id).body.orEmpty()))
 }
 
 // Hacker News (Algolia)

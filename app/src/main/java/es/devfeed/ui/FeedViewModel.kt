@@ -32,9 +32,13 @@ class FeedViewModel(
     val state = _state.asStateFlow()
     private val _category = MutableStateFlow(Category.ALL)
     val category = _category.asStateFlow()
-    val selected = MutableStateFlow<Article?>(null)
+    private val _selected = MutableStateFlow<Article?>(null)
+    val selected = _selected.asStateFlow()
+    private val _excerpt = MutableStateFlow("")
+    val excerpt = _excerpt.asStateFlow()
     private var page = 0
     private var request: Job? = null
+    private var detail: Job? = null
 
     init { refresh() }
 
@@ -44,6 +48,26 @@ class FeedViewModel(
         _state.value = UiState.Loading
         page = 0
         refresh()
+    }
+
+    fun open(article: Article) {
+        detail?.cancel()
+        _excerpt.value = article.description
+        _selected.value = article
+        detail = viewModelScope.launch {
+            try {
+                _excerpt.value = repository.excerpt(article)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Sin conexión se mantiene la descripción que ya se está mostrando.
+            }
+        }
+    }
+
+    fun close() {
+        detail?.cancel()
+        _selected.value = null
     }
 
     fun refresh() = load(append = false)
