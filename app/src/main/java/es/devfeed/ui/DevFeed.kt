@@ -20,12 +20,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import es.devfeed.domain.Article
+import es.devfeed.domain.Category
 
 @Composable
 fun DevFeed(model: FeedViewModel = viewModel()) {
@@ -34,9 +37,9 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
     var readingList by rememberSaveable { mutableStateOf(false) }
     val savedList = rememberLazyListState()
     val selected by model.selected.collectAsStateWithLifecycle()
-    val tag by model.tag.collectAsStateWithLifecycle()
-    // Cada etiqueta empieza arriba; al volver del detalle se conserva la posición.
-    val list = rememberSaveable(tag, saver = LazyListState.Saver) { LazyListState() }
+    val category by model.category.collectAsStateWithLifecycle()
+    // Cada categoría empieza arriba; al volver del detalle se conserva la posición.
+    val list = rememberSaveable(category, saver = LazyListState.Saver) { LazyListState() }
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Color(0xFF264EE4),
         background = Color(0xFFF5F6FA),
@@ -47,7 +50,7 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
                 val article = selected
                 if (article != null) {
                     BackHandler { model.selected.value = null }
-                    Detail(article, saved.any { it.id == article.id }, { bookmarks.toggle(article) }) {
+                    Detail(article, saved.any { it.key == article.key }, { bookmarks.toggle(article) }) {
                         model.selected.value = null
                     }
                 } else {
@@ -74,14 +77,14 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
 
 @Composable
 private fun Feed(model: FeedViewModel, list: LazyListState) {
-    val tag by model.tag.collectAsStateWithLifecycle()
+    val category by model.category.collectAsStateWithLifecycle()
     val state by model.state.collectAsStateWithLifecycle()
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(listOf(null, "kotlin", "javascript", "android", "ai")) { value ->
-            FilterChip(tag == value, { model.selectTag(value) }, { Text(value ?: "Todo") })
+        items(Category.entries) { value ->
+            FilterChip(category == value, { model.selectCategory(value) }, { Text(value.label) })
         }
     }
     when (val current = state) {
@@ -98,7 +101,7 @@ private fun Feed(model: FeedViewModel, list: LazyListState) {
                 when {
                     current.failed -> Retry(model::retry)
                     current.appending -> CircularProgressIndicator()
-                    current.articles.isEmpty() -> Text("No hay artículos para esta etiqueta")
+                    current.articles.isEmpty() -> Text("No hay artículos para esta categoría")
                 }
             }
             LaunchedEffect(current, list) {
@@ -126,7 +129,7 @@ private fun ArticleList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        items(articles, key = { it.id }) { article ->
+        items(articles, key = { it.key }) { article ->
             Card(onClick = { model.selected.value = article },
                 colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Summary(article)
@@ -148,15 +151,35 @@ private fun Retry(action: () -> Unit) {
     }
 }
 
+private fun Article.byline() = listOfNotNull(
+    source.label,
+    author.ifBlank { null },
+    if (minutes > 0) "$minutes min" else null
+).joinToString(" · ")
+
+/** El fondo se ve cuando el artículo no trae portada y mientras carga o si falla la imagen. */
+@Composable
+private fun Cover(article: Article) {
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(2.4f)
+            .background(Brush.linearGradient(listOf(Color(0xFF0B1120), Color(0xFF1E293B), Color(0xFF312E81)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("</>", color = Color(0xFF38BDF8), style = MaterialTheme.typography.displayMedium,
+            fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clearAndSetSemantics {})
+        article.cover?.let {
+            AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
 @Composable
 private fun Summary(article: Article) {
-    article.cover?.let {
-        AsyncImage(it, null, Modifier.fillMaxWidth().aspectRatio(2.4f),
-            contentScale = ContentScale.Crop)
-    }
+    Cover(article)
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(article.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("${article.author} · ${article.minutes} min", style = MaterialTheme.typography.bodyMedium)
+        Text(article.byline(), style = MaterialTheme.typography.bodyMedium)
         Text(article.tags.joinToString("  ") { "#$it" }, color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge)
     }
@@ -179,7 +202,7 @@ private fun Detail(article: Article, saved: Boolean, toggle: () -> Unit, back: (
             } catch (error: ActivityNotFoundException) {
                 Toast.makeText(context, "No hay navegador disponible", Toast.LENGTH_SHORT).show()
             }
-        }) { Text("Leer artículo en DEV") }
+        }) { Text("Leer artículo completo") }
     }
 }
 

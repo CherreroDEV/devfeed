@@ -2,9 +2,10 @@ package es.devfeed.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import es.devfeed.data.DevRepository
+import es.devfeed.data.NewsRepository
 import es.devfeed.domain.Article
 import es.devfeed.domain.ArticleRepository
+import es.devfeed.domain.Category
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,21 +26,21 @@ sealed interface UiState {
 }
 
 class FeedViewModel(
-    private val repository: ArticleRepository = DevRepository()
+    private val repository: ArticleRepository = NewsRepository()
 ) : ViewModel() {
     private val _state = MutableStateFlow<UiState>(UiState.Loading)
     val state = _state.asStateFlow()
-    private val _tag = MutableStateFlow<String?>(null)
-    val tag = _tag.asStateFlow()
+    private val _category = MutableStateFlow(Category.ALL)
+    val category = _category.asStateFlow()
     val selected = MutableStateFlow<Article?>(null)
     private var page = 0
     private var request: Job? = null
 
     init { refresh() }
 
-    fun selectTag(value: String?) {
-        if (value == tag.value) return
-        _tag.value = value
+    fun selectCategory(value: Category) {
+        if (value == category.value) return
+        _category.value = value
         _state.value = UiState.Loading
         page = 0
         refresh()
@@ -64,11 +65,11 @@ class FeedViewModel(
         _state.value = pending ?: UiState.Loading
         request = viewModelScope.launch {
             try {
-                val batch = repository.articles(tag.value, target)
+                val batch = repository.articles(category.value, target)
                 val existing = if (append) previous?.articles.orEmpty() else emptyList()
                 page = target
                 _state.value = UiState.Success(
-                    (existing + batch).distinctBy { it.id },
+                    (existing + batch).distinctBy { it.key },
                     hasMore = batch.isNotEmpty()
                 )
             } catch (cancelled: CancellationException) {
