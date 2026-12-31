@@ -34,6 +34,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import es.devfeed.domain.Article
 import es.devfeed.domain.Category
+import es.devfeed.ui.theme.Cyan
+import es.devfeed.ui.theme.DevFeedTheme
+import es.devfeed.ui.theme.Graphite
+import es.devfeed.ui.theme.Slate800
 
 @Composable
 fun DevFeed(model: FeedViewModel = viewModel()) {
@@ -45,11 +49,7 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
     val category by model.category.collectAsStateWithLifecycle()
     // Cada categoría empieza arriba; al volver del detalle se conserva la posición.
     val list = rememberSaveable(category, saver = LazyListState.Saver) { LazyListState() }
-    MaterialTheme(colorScheme = lightColorScheme(
-        primary = Color(0xFF264EE4),
-        background = Color(0xFFF5F6FA),
-        surface = Color.White
-    )) {
+    DevFeedTheme {
         Scaffold { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
                 val article = selected
@@ -142,7 +142,8 @@ private fun ArticleList(
     ) {
         items(articles, key = { it.key }) { article ->
             Card(onClick = { model.open(article) },
-                colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Summary(article, large)
             }
         }
@@ -173,10 +174,10 @@ private fun Article.byline() = listOfNotNull(
 private fun Cover(article: Article) {
     Box(
         Modifier.fillMaxWidth().aspectRatio(2.4f)
-            .background(Brush.linearGradient(listOf(Color(0xFF0B1120), Color(0xFF1E293B), Color(0xFF312E81)))),
+            .background(Brush.linearGradient(listOf(Graphite, Slate800, Color(0xFF312E81)))),
         contentAlignment = Alignment.Center
     ) {
-        Text("</>", color = Color(0xFF38BDF8), style = MaterialTheme.typography.displayMedium,
+        Text("</>", color = Cyan, style = MaterialTheme.typography.displayMedium,
             fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
             modifier = Modifier.clearAndSetSemantics {})
         article.cover?.let {
@@ -193,7 +194,8 @@ private fun Summary(article: Article, large: Boolean = false) {
         Text(article.title, style = if (large) typography.headlineSmall else typography.titleLarge,
             fontWeight = if (large) FontWeight.ExtraBold else FontWeight.Bold)
         Text(article.byline(), style = if (large) typography.bodyLarge else typography.bodyMedium,
-            fontWeight = if (large) FontWeight.Medium else null)
+            fontWeight = if (large) FontWeight.Medium else null,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(article.tags.joinToString("  ") { "#$it" }, color = MaterialTheme.colorScheme.primary,
             style = if (large) typography.titleMedium else typography.labelLarge)
     }
@@ -240,8 +242,9 @@ private fun Shimmer() {
     val offset by transition.animateFloat(
         -600f, 1600f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "Brillo"
     )
+    val base = MaterialTheme.colorScheme.outlineVariant
     val brush = Brush.horizontalGradient(
-        listOf(Color(0xFFE0E4ED), Color.White, Color(0xFFE0E4ED)), offset, offset + 600f
+        listOf(base, MaterialTheme.colorScheme.surfaceVariant, base), offset, offset + 600f
     )
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         items(4) {

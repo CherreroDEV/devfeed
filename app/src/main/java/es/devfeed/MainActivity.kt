@@ -11,8 +11,8 @@ import es.devfeed.ui.DevFeed
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // La app solo tiene tema claro: iconos oscuros aunque el sistema esté en modo oscuro.
-        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        // Los iconos del sistema cambian con el modo claro u oscuro, igual que el tema.
+        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent { DevFeed() }
     }
