@@ -34,7 +34,9 @@ fun DevFeed(model: FeedViewModel = viewModel()) {
     var readingList by rememberSaveable { mutableStateOf(false) }
     val savedList = rememberLazyListState()
     val selected by model.selected.collectAsStateWithLifecycle()
-    val list = rememberLazyListState()
+    val tag by model.tag.collectAsStateWithLifecycle()
+    // Cada etiqueta empieza arriba; al volver del detalle se conserva la posición.
+    val list = rememberSaveable(tag, saver = LazyListState.Saver) { LazyListState() }
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Color(0xFF264EE4),
         background = Color(0xFFF5F6FA),
