@@ -8,7 +8,10 @@ DevFeed es una aplicación Android escrita en Kotlin para descubrir artículos d
 
 ## Capturas
 
+<img width="1080" height="2316" alt="Screenshot_20261231_133533" src="https://github.com/user-attachments/assets/feff7c33-b484-4021-9970-b21d488d27a3" />
 
+<img width="1080" height="2316" alt="Screenshot_20261231_133627" src="https://github.com/user-attachments/assets/62969200-2fba-4ec1-bf80-803106c95b98" />
+<img width="1080" height="2316" alt="Screenshot_20261231_133555" src="https://github.com/user-attachments/assets/8eb3b969-13d0-46fd-831e-27ad9b230b83" />
 
 ## Cómo usarla
 
